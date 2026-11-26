@@ -6,12 +6,12 @@ Ciò che un servizio installa per parlare con `auth`: il **vocabolario dei ruoli
 ## Perché esiste
 
 Due cose che devono essere identiche in tutti i servizi, e che copiate a mano divergono — è già
-successo con le liste di label riservati di `fe` e `cc-fe`, che oggi non coincidono:
+successo con due liste di label riservati che dovevano coincidere e non coincidevano:
 
 1. **quali ruoli esistono e chi passa un controllo** (5 stringhe e una gerarchia);
 2. **come si verifica un token** (issuer, audience, JWKS, rotazione delle chiavi).
 
-Con 15-16 servizi in arrivo, l'onboarding di un nuovo servizio deve essere "installa, configura
+Con molti servizi in arrivo, l'onboarding di un nuovo servizio deve essere "installa, configura
 issuer e audience" — non "copia questi file e ricordati di aggiornarli".
 
 ## Uso
@@ -23,7 +23,7 @@ import { AuthVerifier, isServiceIdentity } from "@printee-network/auth-client";
 
 const verifier = new AuthVerifier({
   issuer: process.env.AUTH_ISSUER!,   // es. https://auth.<dominio>
-  audience: "be",                      // il nome di QUESTO servizio
+  audience: "ordini",                  // il nome di QUESTO servizio
 });
 
 const claims = await verifier.verify(token); // lancia se firma, issuer o audience non tornano
@@ -48,8 +48,8 @@ const tokens = new ServiceTokenProvider({
   clientSecret: process.env.AUTH_CLIENT_SECRET!,
 });
 
-await tokens.forService("be", "acme");           // senza utente; tenant opzionale
-await tokens.onBehalfOf("cc-api", userToken);    // per conto di un utente (token exchange)
+await tokens.forService("ordini", "acme");       // senza utente; tenant opzionale
+await tokens.onBehalfOf("cataloghi", userToken); // per conto di un utente (token exchange)
 ```
 
 I token di servizio restano in cache fino a poco prima della scadenza, e le richieste concorrenti
@@ -59,7 +59,7 @@ per la stessa audience condividono una sola chiamata ad `auth`.
 
 `createAuthentication`, `authorize` e `authorizeAny` esistono ma oggi nessun servizio li usa, e
 `createAuthentication` ammette qualunque token valido: prima di adottarli va fatto il refactoring
-che rende obbligatorio dichiarare chi è ammesso (`revisione/REFACTORING.md`). `authorize` e
+che rende obbligatorio dichiarare chi è ammesso. `authorize` e
 `authorizeAny` trattano già ogni token `service:*` come `SERVICE`, qualunque ruolo porti.
 
 ### Strato BFF (frontend Next.js)
@@ -76,8 +76,8 @@ import {
   scriviCookieSessione, SESSION_COOKIE, REFRESH_COOKIE,
 } from "@printee-network/auth-client";
 
-const verifier = new AuthVerifier({ issuer, audience: "be" });
-const client = new ClientSessione({ issuer, audience: "be" });
+const verifier = new AuthVerifier({ issuer, audience: "ordini" });
+const client = new ClientSessione({ issuer, audience: "ordini" });
 const verifica = (token?: string) =>
   verificaSessione(verifier, token, soloPersoneDelRealm("tenant-staff"));
 
@@ -110,7 +110,7 @@ quando compare un `kid` sconosciuto, cioè a una rotazione di chiave — che qui
 alcun deploy dei consumer.
 
 Il servizio ha solo chiavi **pubbliche**: non può forgiare token. È la differenza con
-`ACCESS_SECRET` / `INSTANCE_AUTH_SECRET`, dove chi verifica può anche firmare.
+un segreto condiviso (HMAC), dove chi verifica può anche firmare.
 
 ## Ruoli
 
@@ -120,8 +120,8 @@ Il servizio ha solo chiavi **pubbliche**: non può forgiare token. È la differe
 | `SELLER`, `OPERATOR`, `COMMERCIAL_RESP`, `PRODUCTION_RESP` | 1 |
 | `SERVICE` | **0** |
 
-I primi cinque livelli replicano esattamente quelli del `be`: adottare il pacchetto non cambia chi
-passa un controllo.
+I primi cinque livelli replicano esattamente quelli del backend principale: adottare il pacchetto non
+cambia chi passa un controllo.
 
 `SERVICE` sta a 0 di proposito. La gerarchia è piatta, quindi a livello 1 sarebbe intercambiabile
 con SELLER e OPERATOR e un token di servizio passerebbe da solo ogni controllo non ADMIN. Le
@@ -137,7 +137,7 @@ controllo in una dipendenza di rete su un solo servizio. È una scelta deliberat
 ## Installazione
 
 ```bash
-npm install github:Printee-Network/auth-client#v0.4.0
+npm install github:Printee-Network/auth-client#v0.4.1
 ```
 
 La versione si fissa col tag. Aggiornare è cambiare il tag: per una dipendenza di autenticazione

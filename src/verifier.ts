@@ -22,7 +22,7 @@ const TOLLERANZA_OROLOGIO_SECONDI = 5;
  * Verifica i token di `auth` usando **solo la chiave pubblica** presa dal JWKS.
  *
  * Il servizio non possiede alcun segreto di firma e quindi non può forgiare token: è la
- * differenza con `ACCESS_SECRET`/`INSTANCE_AUTH_SECRET`, dove chi verifica può anche firmare.
+ * differenza con un segreto condiviso (HMAC), dove chi verifica può anche firmare.
  *
  * La verifica è **locale**: `auth` non viene contattato a ogni richiesta. Il JWKS è in cache e
  * viene ri-scaricato solo quando compare un `kid` sconosciuto — cioè a una rotazione di chiave,

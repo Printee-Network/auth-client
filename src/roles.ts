@@ -1,8 +1,8 @@
 /**
  * Vocabolario dei ruoli — **unica definizione** per tutto l'ecosistema.
  *
- * Esiste perché la stessa lista copiata in N servizi diverge: è già successo con le liste di
- * label riservati di `fe` e `cc-fe`, che oggi non coincidono. Con cinque stringhe l'incidente è
+ * Esiste perché la stessa lista copiata in N servizi diverge: è già successo con due liste di
+ * label riservati che dovevano coincidere e non coincidevano. Con cinque stringhe l'incidente è
  * piccolo; con quindici servizi non lo è più.
  */
 export const ROLES = [
@@ -17,9 +17,8 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 /**
- * Gerarchia. I primi cinque livelli replicano **esattamente** quelli del `be`
- * (`modules/users/domain/userRole.ts`): adottare questo pacchetto non deve cambiare chi passa
- * un controllo e chi no.
+ * Gerarchia. I primi cinque livelli replicano **esattamente** quelli del backend principale:
+ * adottare questo pacchetto non deve cambiare chi passa un controllo e chi no.
  *
  * `SERVICE` è nuovo e sta a **0** di proposito. A livello 1 sarebbe intercambiabile con SELLER e
  * OPERATOR — la gerarchia è piatta — e un token di servizio passerebbe da solo ogni controllo non

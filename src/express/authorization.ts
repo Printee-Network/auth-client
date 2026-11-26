@@ -2,12 +2,11 @@ import type { NextFunction, Request, Response } from "express";
 import { hasPermission, toRole, type Role } from "../roles";
 
 /**
- * Stessa semantica e stessa firma dell'`authorization.ts` del `be`: adottare il pacchetto non
- * deve richiedere di toccare le 83 chiamate esistenti.
+ * Stessa semantica e stessa firma dell'`authorization.ts` del backend principale: adottare il
+ * pacchetto non deve richiedere di toccare le chiamate esistenti.
  *
  * Resta **locale e senza I/O**: legge un claim già firmato e lo confronta. `auth` non viene
- * contattato — l'autorizzazione non è centralizzata, e non deve diventarlo
- * (AUTH_ARCHITETTURA.md §2).
+ * contattato — l'autorizzazione non è centralizzata, e non deve diventarlo.
  */
 /**
  * Il ruolo con cui si decide. Un servizio vale sempre `SERVICE`, qualunque ruolo porti il token: il

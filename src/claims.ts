@@ -3,7 +3,7 @@ import type { Role } from "./roles";
 export const REALMS = ["tenant-staff", "platform-admin", "op-customers"] as const;
 export type Realm = (typeof REALMS)[number];
 
-/** Contratto del token emesso da `auth` (AUTH_ARCHITETTURA.md §8.2). */
+/** Contratto del token emesso da `auth`. */
 export type AuthClaims = {
   readonly sub: string;
   readonly aud: string;
