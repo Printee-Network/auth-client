@@ -1,6 +1,6 @@
 {
   "name": "@printee-network/auth-client",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Client di auth: vocabolario dei ruoli, verifica dei token via JWKS, token di servizio e sessione dei BFF. Ciò che un servizio installa per parlare con l'IdP.",
   "main": "./build/index.js",
   "types": "./build/index.d.ts",

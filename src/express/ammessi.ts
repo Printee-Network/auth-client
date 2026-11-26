@@ -32,7 +32,11 @@ export type Rifiuto = {
 };
 
 export type OpzioniAmmessi = {
-  readonly verifier: { verify(token: string): Promise<AuthClaims> };
+  /**
+   * Il verificatore dei token. `null` quando il servizio non ha l'issuer configurato: nessun token è
+   * verificabile, e ogni richiesta riceve 401. Lo dice il servizio all'avvio; qui non c'è un percorso alternativo.
+   */
+  readonly verifier: { verify(token: string): Promise<AuthClaims> } | null;
   /**
    * Il tenant che il servizio ha già risolto per questa richiesta (dal sottodominio, per esempio). Se c'è,
    * lo slug del token deve coincidere, e una richiesta senza tenant risolto è rifiutata. Senza questa
@@ -197,9 +201,11 @@ export const creaAmmessi = (opzioni: OpzioniAmmessi) => {
     const giàVerificato = verificati.get(req);
     if (giàVerificato && giàVerificato.token === token) return giàVerificato.claims;
     // Anche un verificatore che lancia in modo sincrono dà 401, non 500.
-    const claims = token
-      ? Promise.resolve(token).then((t) => opzioni.verifier.verify(t)).catch(() => null)
-      : Promise.resolve(null);
+    const verifier = opzioni.verifier;
+    const claims =
+      token && verifier
+        ? Promise.resolve(token).then((t) => verifier.verify(t)).catch(() => null)
+        : Promise.resolve(null);
     verificati.set(req, { token, claims });
     return claims;
   };
@@ -215,7 +221,11 @@ export const creaAmmessi = (opzioni: OpzioniAmmessi) => {
     const guard = async (req: Request, res: Response, next: NextFunction) => {
       try {
         const claims = await claimsDi(req);
-        if (!claims) return await rifiuta(req, res, { stato: 401, motivo: "token mancante o non valido" });
+        // Il motivo nel log distingue un guasto di configurazione da un token sbagliato; al client va lo stesso 401.
+        if (!claims) {
+          const motivo = opzioni.verifier ? "token mancante o non valido" : "verificatore non configurato (issuer assente)";
+          return await rifiuta(req, res, { stato: 401, motivo });
+        }
 
         const motivo = motivoPer(regola, claims, {
           realmDellePersone,

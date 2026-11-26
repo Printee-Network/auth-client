@@ -15,6 +15,7 @@ export {
   dichiara,
   DICHIARAZIONE,
   motivoDelRifiuto,
+  rifiutiNelLog,
   verificaRotte,
 } from "./express";
 export type {

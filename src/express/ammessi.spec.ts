@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type { AuthClaims } from "../claims";
 import { creaAmmessi, motivoDelRifiuto, type Regola } from "./ammessi";
+import { rifiutiNelLog } from "./rifiutiNelLog";
 
 /** Le stesse prove su Express 4 e su Express 5: la libreria li supporta entrambi. */
 const EXPRESS = [
@@ -367,4 +368,50 @@ describe("la regola è controllata e copiata", () => {
     expect(risposta.status).toBe(403);
   });
 
+});
+
+describe.each(EXPRESS)("senza verificatore e col log dei rifiuti, su %s", (_nome, express) => {
+  const avvia = async (app: any) => {
+    const server = app.listen(0);
+    await new Promise((pronto) => server.once("listening", pronto));
+    return { server, porta: (server.address() as AddressInfo).port };
+  };
+
+  it("verifier null: 401, controller fermo, e il log dice che manca il verificatore", async () => {
+    const righe: string[] = [];
+    const ammessi = creaAmmessi({ verifier: null, quandoRifiuta: rifiutiNelLog({ warn: (riga) => righe.push(riga) }) });
+    const app = express();
+    const controller = jest.fn((_req: unknown, res: any) => res.json({}));
+    app.get("/x", ammessi({ persone: "tutte" }), controller);
+    const { server, porta } = await avvia(app);
+    const risposta = await fetch(`http://127.0.0.1:${porta}/x`, { headers: { authorization: "Bearer t" } });
+    await new Promise((chiuso) => server.close(chiuso));
+    expect(risposta.status).toBe(401);
+    expect(controller).not.toHaveBeenCalled();
+    expect(righe).toEqual(["[auth] 401 GET /x: verificatore non configurato (issuer assente)"]);
+  });
+
+  it.each([
+    ["router su /api, 403 col soggetto", "/api", "/ordini/:id", "/api/ordini/42?piva=IT123", "servizio-b", "[auth]",
+      "[auth] 403 GET /api/ordini/42: il servizio servizio-b non è ammesso · service:servizio-b"],
+    ["rotta sull'app", "", "/ordini/:id", "/ordini/7?piva=IT123", "servizio-b", "[auth]",
+      "[auth] 403 GET /ordini/7: il servizio servizio-b non è ammesso · service:servizio-b"],
+    ["401 senza soggetto, prefisso personalizzato", "/api", "/ordini/:id", "/api/ordini/1", null, "[renderer]",
+      "[renderer] 401 GET /api/ordini/1: token mancante o non valido"],
+  ])("rifiutiNelLog: %s", async (_caso, montaggio, rotta, url, chi, prefisso, attesa) => {
+    const righe: string[] = [];
+    const ammessi = creaAmmessi({
+      verifier: { verify: async () => (chi ? servizio(chi) : Promise.reject(new Error("firma"))) },
+      quandoRifiuta: rifiutiNelLog({ warn: (riga) => righe.push(riga) }, prefisso),
+    });
+    const app = express();
+    const router = express.Router();
+    router.get(rotta, ammessi({ servizi: ["servizio-a"] }), (_req: unknown, res: any) => res.json({}));
+    if (montaggio) app.use(montaggio, router);
+    else app.use(router);
+    const { server, porta } = await avvia(app);
+    await fetch(`http://127.0.0.1:${porta}${url}`, { headers: { authorization: "Bearer t" } });
+    await new Promise((chiuso) => server.close(chiuso));
+    expect(righe).toEqual([attesa]);
+  });
 });

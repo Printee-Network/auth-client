@@ -61,12 +61,13 @@ Un token valido dice **chi sei**, non **cosa puoi fare**. `ammessi` verifica il 
 e ogni rotta dichiara chi passa; `verificaRotte`, all'avvio, rifiuta le rotte che non lo dichiarano.
 
 ```ts
-import { aperta, creaAmmessi, dichiara, verificaRotte } from "@printee-network/auth-client";
+import { aperta, creaAmmessi, dichiara, rifiutiNelLog, verificaRotte } from "@printee-network/auth-client";
 
 const ammessi = creaAmmessi({
-  verifier,
+  verifier,                                            // null senza issuer: ogni richiesta riceve 401
   tenantDellaRichiesta: (req) => req.tenant?.slug,     // il tenant già risolto dal servizio
-  quandoRifiuta: (req, r) => logger.warn(`[auth] ${r.stato} ${req.path}: ${r.motivo}`),
+  quandoRifiuta: rifiutiNelLog(logger),                // «[auth] 403 GET /api/ordini/42: motivo · soggetto»
+  //   percorso completo e senza query string (può contenere dati di una persona); prefisso: rifiutiNelLog(logger, "[renderer]")
   // realmDellePersone: "tenant-staff",               // default; un altro archivio di persone va scritto
   // quandoAmmette: (req, claims) => { … },          // dopo l'ammissione (anche async), prima del controller
 });
@@ -199,7 +200,7 @@ controllo in una dipendenza di rete su un solo servizio. È una scelta deliberat
 ## Installazione
 
 ```bash
-npm install github:Printee-Network/auth-client#v0.5.0
+npm install github:Printee-Network/auth-client#v0.6.0
 ```
 
 La versione si fissa col tag. Aggiornare è cambiare il tag: per una dipendenza di autenticazione
