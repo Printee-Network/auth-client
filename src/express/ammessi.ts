@@ -194,7 +194,7 @@ export const creaAmmessi = (opzioni: OpzioniAmmessi) => {
    * cambiasse `Authorization` fra due guard, il secondo verificherebbe quello nuovo.
    *
    * Ogni errore del verificatore è un 401, anche `auth` irraggiungibile al primo scaricamento delle chiavi:
-   * come `createAuthentication`, e il verificatore non distingue (avvolge tutto in `InvalidTokenError`).
+   * il verificatore non distingue (avvolge tutto in `InvalidTokenError`).
    */
   const claimsDi = (req: Request): Promise<AuthClaims | null> => {
     const token = bearerDi(req.headers.authorization);

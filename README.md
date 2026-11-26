@@ -8,7 +8,7 @@ Ciò che un servizio installa per parlare con `auth`: il **vocabolario dei ruoli
 Due cose che devono essere identiche in tutti i servizi, e che copiate a mano divergono — è già
 successo con due liste di label riservati che dovevano coincidere e non coincidevano:
 
-1. **quali ruoli esistono e chi passa un controllo** (5 stringhe e una gerarchia);
+1. **quali ruoli esistono** (le stringhe di `ROLES`) **e chi è ammesso a una rotta** (`ammessi`);
 2. **come si verifica un token** (issuer, audience, JWKS, rotazione delle chiavi).
 
 Con molti servizi in arrivo, l'onboarding di un nuovo servizio deve essere "installa, configura
@@ -97,7 +97,7 @@ Le regole, tutte coperte dai test su Express 4 e 5:
   ammesso, il motivo va a `quandoRifiuta`;
 - il token si verifica **una volta per richiesta**, anche con più guard (se un middleware cambia `Authorization` in
   mezzo, si verifica quello nuovo). Ogni errore del verificatore è un 401, anche `auth` irraggiungibile al primo
-  scaricamento delle chiavi, come in `createAuthentication`; ogni altro errore va all'error handler, mai un rigetto
+  scaricamento delle chiavi; ogni altro errore va all'error handler, mai un rigetto
   non gestito;
 - una regola sbagliata (vuota, `servizi: []`, `tramite` senza `persone`, un ruolo in minuscolo, un `tenant` scritto
   male) è un errore alla creazione, cioè all'avvio;
@@ -116,12 +116,13 @@ ricostruisce (tranne i montaggi su più percorsi).
 `motivoDelRifiuto(regola, claims, contesto)` è la decisione di `ammessi` senza Express: serve ai test che fotografano
 chi passa ogni rotta prima e dopo una migrazione.
 
-`createAuthentication` resta per chi lo usa. `authorize`, `authorizeAny` e `hasPermission` sono **deprecati**: la
-gerarchia ammette più di quanto si legge (`authorize("SELLER")` vuol dire ogni persona) e presuppongono un
-`authentication` prima. La traduzione: `authorize("ADMIN")` → `persone: ["ADMIN"]`; `authorize` di livello 1 e
-`authorizeAny` con tutti i ruoli di persona → `persone: "tutte"`; gli altri `authorizeAny` → lo stesso elenco. `SERVICE` in un
-`authorizeAny` ammetteva **qualunque** servizio: si traduce in `servizi` con i clientId che chiamano davvero la rotta.
-`authorize("SERVICE")`, per la gerarchia, ammetteva ogni persona e ogni servizio: `persone: "tutte"` più `servizi`.
+`authorize`, `authorizeAny`, `hasPermission` e `createAuthentication` sono stati **tolti in v0.7.0**, dopo che tutti i
+servizi sono passati ad `ammessi`. La gerarchia ammetteva più di quanto si leggeva (`authorize("SELLER")` voleva dire
+ogni persona) e `createAuthentication` controllava il tenant solo se c'era (fail-open). Chi usa ancora `authorize` o
+`authorizeAny` (fino a v0.6):
+`authorize("ADMIN")` → `persone: ["ADMIN"]`; `authorize` di livello 1 e `authorizeAny` con tutti i ruoli di persona →
+`persone: "tutte"`; gli altri `authorizeAny` → lo stesso elenco; `SERVICE` → `servizi` con i clientId che chiamano
+davvero la rotta (`authorize("SERVICE")`, che per la gerarchia ammetteva tutti, → `persone: "tutte"` più `servizi`).
 
 ### Strato BFF (frontend Next.js)
 
@@ -175,21 +176,9 @@ un segreto condiviso (HMAC), dove chi verifica può anche firmare.
 
 ## Ruoli
 
-| Ruolo | Livello |
-|---|---|
-| `ADMIN` | 2 |
-| `SELLER`, `OPERATOR`, `COMMERCIAL_RESP`, `PRODUCTION_RESP` | 1 |
-| `SERVICE` | **0** |
-
-I livelli servono solo ad `authorize`, deprecato: `ammessi` non usa la gerarchia.
-
-I primi cinque livelli replicano esattamente quelli del backend principale: adottare il pacchetto non
-cambia chi passa un controllo.
-
-`SERVICE` sta a 0 di proposito. La gerarchia è piatta, quindi a livello 1 sarebbe intercambiabile
-con SELLER e OPERATOR e un token di servizio passerebbe da solo ogni controllo non ADMIN. Le
-identità di servizio si ammettono **una rotta alla volta**, e si riconoscono dal soggetto (`service:*`),
-non dal claim `role`.
+`ADMIN`, `SELLER`, `OPERATOR`, `COMMERCIAL_RESP`, `PRODUCTION_RESP` sono i ruoli di persona; `SERVICE` è il ruolo con cui
+nascono i token di servizio. Niente gerarchia: chi passa si scrive per elenco. Le identità di servizio si ammettono
+**una rotta alla volta e per nome**, e si riconoscono dal soggetto (`service:*`), non dal claim `role`.
 
 ## Autorizzazione: dove NON sta
 
@@ -200,7 +189,7 @@ controllo in una dipendenza di rete su un solo servizio. È una scelta deliberat
 ## Installazione
 
 ```bash
-npm install github:Printee-Network/auth-client#v0.6.0
+npm install github:Printee-Network/auth-client#v0.7.0
 ```
 
 La versione si fissa col tag. Aggiornare è cambiare il tag: per una dipendenza di autenticazione

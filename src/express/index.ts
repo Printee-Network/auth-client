@@ -1,5 +1,3 @@
-export { createAuthentication } from "./authentication";
-export { authorize, authorizeAny } from "./authorization";
 export { creaAmmessi, motivoDelRifiuto } from "./ammessi";
 export type { ContestoDellaRichiesta, OpzioniAmmessi, Regola, Rifiuto, RuoloPersona } from "./ammessi";
 export { aperta, dichiara, DICHIARAZIONE } from "./dichiarazione";
