@@ -22,8 +22,8 @@ export type Role = (typeof ROLES)[number];
  *
  * `SERVICE` è nuovo e sta a **0** di proposito. A livello 1 sarebbe intercambiabile con SELLER e
  * OPERATOR — la gerarchia è piatta — e un token di servizio passerebbe da solo ogni controllo non
- * ADMIN. Le identità di servizio vanno ammesse **una rotta alla volta** con `authorizeAny`, che è
- * il principio del token exchange: privilegio minimo, non massimo.
+ * ADMIN. Le identità di servizio si ammettono **una rotta alla volta e per nome**, con
+ * `ammessi({ servizi: [...] })`: privilegio minimo, non massimo.
  */
 const hierarchy: Readonly<Record<Role, number>> = {
   ADMIN: 2,
@@ -43,5 +43,6 @@ export const toRole = (value: string | undefined): Role | null => {
   return isRole(normalized) ? normalized : null;
 };
 
+/** @deprecated Da v0.5.0: serve solo ad `authorize`; `creaAmmessi` non usa la gerarchia. */
 export const hasPermission = (role: Role, required: Role): boolean =>
   hierarchy[role] >= hierarchy[required];

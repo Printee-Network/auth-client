@@ -6,5 +6,25 @@ export { AuthVerifier, InvalidTokenError } from "./verifier";
 export { ServiceTokenError, ServiceTokenProvider } from "./serviceTokenProvider";
 export type { ServiceTokenProviderOptions } from "./serviceTokenProvider";
 export type { VerifierOptions } from "./verifier";
-export { authorize, authorizeAny, createAuthentication } from "./express";
+export {
+  aperta,
+  authorize,
+  authorizeAny,
+  creaAmmessi,
+  createAuthentication,
+  dichiara,
+  DICHIARAZIONE,
+  motivoDelRifiuto,
+  verificaRotte,
+} from "./express";
+export type {
+  ContestoDellaRichiesta,
+  Dichiarazione,
+  OpzioniAmmessi,
+  OpzioniVerifica,
+  ProblemaDiRotta,
+  Regola,
+  Rifiuto,
+  RuoloPersona,
+} from "./express";
 export * from "./bff";

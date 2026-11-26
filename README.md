@@ -55,12 +55,72 @@ await tokens.onBehalfOf("cataloghi", userToken); // per conto di un utente (toke
 I token di servizio restano in cache fino a poco prima della scadenza, e le richieste concorrenti
 per la stessa audience condividono una sola chiamata ad `auth`.
 
-### Strato express
+### Strato express: chi è ammesso a ogni rotta
 
-`createAuthentication`, `authorize` e `authorizeAny` esistono ma oggi nessun servizio li usa, e
-`createAuthentication` ammette qualunque token valido: prima di adottarli va fatto il refactoring
-che rende obbligatorio dichiarare chi è ammesso. `authorize` e
-`authorizeAny` trattano già ogni token `service:*` come `SERVICE`, qualunque ruolo porti.
+Un token valido dice **chi sei**, non **cosa puoi fare**. `ammessi` verifica il token e decide in un passo,
+e ogni rotta dichiara chi passa; `verificaRotte`, all'avvio, rifiuta le rotte che non lo dichiarano.
+
+```ts
+import { aperta, creaAmmessi, dichiara, verificaRotte } from "@printee-network/auth-client";
+
+const ammessi = creaAmmessi({
+  verifier,
+  tenantDellaRichiesta: (req) => req.tenant?.slug,     // il tenant già risolto dal servizio
+  quandoRifiuta: (req, r) => logger.warn(`[auth] ${r.stato} ${req.path}: ${r.motivo}`),
+  // realmDellePersone: "tenant-staff",               // default; un altro archivio di persone va scritto
+  // quandoAmmette: (req, claims) => { … },          // dopo l'ammissione (anche async), prima del controller
+});
+
+router.get("/ordini", ammessi({ persone: "tutte" }), elenca);                 // ogni persona, nessun servizio
+router.delete("/ordini/:id", ammessi({ persone: ["ADMIN"] }), elimina);       // solo quei ruoli
+router.post("/ordini/:id/accetta", ammessi({ servizi: ["servizio-a"] }), accetta);
+router.get("/cataloghi", ammessi({ persone: "tutte", tramite: ["servizio-b"] }), cataloghi);
+router.delete("/tenant/:slug", ammessi({ servizi: ["registro"], tenant: "nessuno" }), dismetti);
+router.get("/c/:link", aperta("link pubblico del catalogo"), mostra);
+router.post("/webhook", dichiara("firma del fornitore", verificaFirma), ricevi);
+
+verificaRotte(app, { modo: "avvisa" });   // poi "blocca": una rotta senza dichiarazione ferma l'avvio
+app.listen(porta);
+```
+
+Le regole, tutte coperte dai test su Express 4 e 5:
+
+- **persona o servizio si decide dal soggetto** (`service:<clientId>`), mai dal `realm` né dal ruolo. Un servizio
+  si ammette per `clientId`, mai come persona;
+- **niente gerarchia**: `persone` è `"tutte"` o l'elenco esatto dei ruoli;
+- **tenant fail-closed**: per default il token deve avere lo slug, uguale al tenant della richiesta; se il servizio
+  risolve il tenant e la richiesta non ne ha uno, non passa. `tenant: "nessuno"` per le rotte senza tenant;
+- **`tramite`**: la persona passa solo con un token ottenuto per suo conto da quel servizio (claim `azp`); il token
+  avuto direttamente al login non ha `azp`;
+- 401 per token assente o non valido, 403 per token valido ma non ammesso; il messaggio non dice chi sarebbe
+  ammesso, il motivo va a `quandoRifiuta`;
+- il token si verifica **una volta per richiesta**, anche con più guard (se un middleware cambia `Authorization` in
+  mezzo, si verifica quello nuovo). Ogni errore del verificatore è un 401, anche `auth` irraggiungibile al primo
+  scaricamento delle chiavi, come in `createAuthentication`; ogni altro errore va all'error handler, mai un rigetto
+  non gestito;
+- una regola sbagliata (vuota, `servizi: []`, `tramite` senza `persone`, un ruolo in minuscolo, un `tenant` scritto
+  male) è un errore alla creazione, cioè all'avvio;
+- **dichiarazioni solo sulle rotte, prima del primo handler**: per ogni metodo, `verificaRotte` vuole la
+  dichiarazione prima del primo handler che lo serve (un `.all()` scoperto accanto a un `.get()` dichiarato è
+  scoperto). Ciò che deve girare prima, come un rate limit, si monta con `use`. Su `router.use` una dichiarazione
+  varrebbe anche per i router montati dopo, e `verificaRotte` la segnala. Una sotto-app montata con `use` è segnalata,
+  perché Express non ne espone le rotte; un middleware `use` che risponde da sé (file statici) non è una rotta e non
+  si vede;
+- `aperta` e `dichiara` vogliono il motivo scritto. Una libreria che non dipende da questo pacchetto può dichiarare
+  le sue rotte con lo stesso segno, `Symbol.for("@printee-network/dichiarazione")`.
+
+Con Express 5 `verificaRotte` non conosce il percorso su cui è montato un router e scrive `/…`; con Express 4 lo
+ricostruisce (tranne i montaggi su più percorsi).
+
+`motivoDelRifiuto(regola, claims, contesto)` è la decisione di `ammessi` senza Express: serve ai test che fotografano
+chi passa ogni rotta prima e dopo una migrazione.
+
+`createAuthentication` resta per chi lo usa. `authorize`, `authorizeAny` e `hasPermission` sono **deprecati**: la
+gerarchia ammette più di quanto si legge (`authorize("SELLER")` vuol dire ogni persona) e presuppongono un
+`authentication` prima. La traduzione: `authorize("ADMIN")` → `persone: ["ADMIN"]`; `authorize` di livello 1 e
+`authorizeAny` con tutti i ruoli di persona → `persone: "tutte"`; gli altri `authorizeAny` → lo stesso elenco. `SERVICE` in un
+`authorizeAny` ammetteva **qualunque** servizio: si traduce in `servizi` con i clientId che chiamano davvero la rotta.
+`authorize("SERVICE")`, per la gerarchia, ammetteva ogni persona e ogni servizio: `persone: "tutte"` più `servizi`.
 
 ### Strato BFF (frontend Next.js)
 
@@ -120,6 +180,8 @@ un segreto condiviso (HMAC), dove chi verifica può anche firmare.
 | `SELLER`, `OPERATOR`, `COMMERCIAL_RESP`, `PRODUCTION_RESP` | 1 |
 | `SERVICE` | **0** |
 
+I livelli servono solo ad `authorize`, deprecato: `ammessi` non usa la gerarchia.
+
 I primi cinque livelli replicano esattamente quelli del backend principale: adottare il pacchetto non
 cambia chi passa un controllo.
 
@@ -130,14 +192,14 @@ non dal claim `role`.
 
 ## Autorizzazione: dove NON sta
 
-`authorize()` legge un claim già firmato e lo confronta in memoria. Nessun I/O, nessuna chiamata
+`ammessi()` legge un claim già firmato e lo confronta in memoria. Nessun I/O, nessuna chiamata
 all'IdP. L'autorizzazione resta **distribuita**: centralizzare la decisione trasformerebbe ogni
 controllo in una dipendenza di rete su un solo servizio. È una scelta deliberata, non una semplificazione.
 
 ## Installazione
 
 ```bash
-npm install github:Printee-Network/auth-client#v0.4.1
+npm install github:Printee-Network/auth-client#v0.5.0
 ```
 
 La versione si fissa col tag. Aggiornare è cambiare il tag: per una dipendenza di autenticazione

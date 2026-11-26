@@ -1,10 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import type { AuthVerifier } from "../verifier";
-
-const bearerOf = (header: string | undefined): string | null => {
-  const [type, token] = (header ?? "").split(" ");
-  return type === "Bearer" && token ? token : null;
-};
+import { bearerDi } from "./bearer";
 
 /**
  * Sostituisce l'`authentication.ts` di ogni servizio. Da HMAC con segreto condiviso a verifica
@@ -15,7 +11,7 @@ const bearerOf = (header: string | undefined): string | null => {
  */
 export const createAuthentication = (verifier: AuthVerifier) =>
   async function authentication(req: Request, res: Response, next: NextFunction) {
-    const token = bearerOf(req.headers.authorization);
+    const token = bearerDi(req.headers.authorization);
     if (!token) {
       return res.status(401).json({ message: "No token provided" });
     }

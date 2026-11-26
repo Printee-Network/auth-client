@@ -17,6 +17,11 @@ import { hasPermission, toRole, type Role } from "../roles";
 const roleOf = (req: Request): Role | null =>
   req.user?.id?.startsWith("service:") ? "SERVICE" : toRole(req.user?.role);
 
+/**
+ * @deprecated Da v0.5.0: `creaAmmessi`. La gerarchia ammette più di quanto si legge (`authorize("SELLER")`
+ * vuol dire ogni persona) e presuppone un `authentication` prima. `authorize("ADMIN")` → `persone: ["ADMIN"]`;
+ * di livello 1 → `persone: "tutte"`.
+ */
 export const authorize = (requiredRole: Role) =>
   async function authorization(req: Request, res: Response, next: NextFunction) {
     const role = roleOf(req);
@@ -39,9 +44,11 @@ export const authorize = (requiredRole: Role) =>
   };
 
 /**
- * Autorizzazione per elenco esplicito, senza gerarchia. È il modo corretto di ammettere le
- * identità di servizio: `SERVICE` sta a livello 0 e non passa nessun controllo gerarchico, quindi
- * ogni rotta che un servizio deve poter chiamare va dichiarata qui, una alla volta.
+ * Autorizzazione per elenco esplicito di ruoli, senza gerarchia. Con `SERVICE` nell'elenco ammette
+ * **qualunque** servizio.
+ *
+ * @deprecated Da v0.5.0: `creaAmmessi`, con `persone` (elenco esatto) e `servizi` (i clientId che
+ * chiamano davvero, al posto di `SERVICE`).
  */
 export const authorizeAny = (allowedRoles: readonly Role[]) =>
   async function authorizationAny(req: Request, res: Response, next: NextFunction) {
